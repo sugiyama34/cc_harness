@@ -1,0 +1,31 @@
+# Mirror .dockerignore — keep the source upload tiny.
+# Without this file, gcloud falls back to .gitignore, which does NOT exclude
+# .git/ itself or doc/test/CI directories, bloating `gcloud run deploy --source`.
+
+# Version control and CI
+.git/
+.github/
+.claude/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Node.js
+node_modules/
+
+# Secrets
+.env
+.env.*
+
+# Documentation and tests
+docs/
+tests/
+*.md
+
+# Config files not needed in image
+.gitignore
+.dockerignore
+.gcloudignore

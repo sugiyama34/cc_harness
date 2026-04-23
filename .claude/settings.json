@@ -6,49 +6,122 @@
       "Bash(gh issue:*)",
       "Bash(gh label:*)",
       "Bash(gh pr:*)",
+      "Bash(gh run:*)",
+      "Bash(git add:*)",
       "Bash(git branch:*)",
+      "Bash(git commit:*)",
+      "Bash(git pull:*)",
+      "Bash(git push:*)",
+      "Bash(node:*)",
+      "Bash(uv run:*)",
+      "Skill(create-pr)",
+      "Skill(start-dev)",
       "Skill(lock-settings)",
+      "Skill(morning-checklist)",
+      "Skill(daily-report)",
+      "Skill(finish-task)",
       "Skill(report-hook-block)",
-      "Skill(report-doc-conflict)"
+      "Skill(report-doc-conflict)",
+      "Skill(run-codex-review)",
+      "WebFetch(domain:api.github.com)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:docs.cloud.google.com)"
     ],
     "deny": [
       "Edit(.claude/settings.json)",
       "Write(.claude/settings.json)",
       "Edit(.claude/settings.local.json)",
       "Write(.claude/settings.local.json)",
+      "Edit(.claude/hooks/**)",
+      "Write(.claude/hooks/**)",
+      "Edit(.claude/hooks/block-add-all.sh)",
+      "Write(.claude/hooks/block-add-all.sh)",
+      "Edit(.claude/hooks/block-dangerous-git.sh)",
+      "Write(.claude/hooks/block-dangerous-git.sh)",
       "Edit(.claude/hooks/block-no-verify.sh)",
       "Write(.claude/hooks/block-no-verify.sh)",
       "Edit(.claude/hooks/command-allowlist.sh)",
       "Write(.claude/hooks/command-allowlist.sh)",
+      "Edit(.claude/hooks/log-tool-call.sh)",
+      "Write(.claude/hooks/log-tool-call.sh)",
+      "Edit(.claude/hooks/log-permission-denied.sh)",
+      "Write(.claude/hooks/log-permission-denied.sh)",
       "Edit(.claude/hooks/prevent-secret-commit.sh)",
       "Write(.claude/hooks/prevent-secret-commit.sh)",
+      "Edit(.claude/hooks/python-lint.sh)",
+      "Write(.claude/hooks/python-lint.sh)",
+      "Edit(.githooks/**)",
+      "Write(.githooks/**)",
       "Edit(.githooks/pre-commit)",
       "Write(.githooks/pre-commit)",
+      "Edit(.github/workflows/**)",
+      "Write(.github/workflows/**)",
       "Edit(scripts/install-hooks.sh)",
       "Write(scripts/install-hooks.sh)",
-      "Edit(tests/hooks/)",
-      "Write(tests/hooks/)",
-      "Bash(git add .)",
-      "Bash(git add -A)",
-      "Bash(git add --all)"
+      "Edit(tests/hooks/**)",
+      "Write(tests/hooks/**)",
+      "Read(~/.config/gcloud/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.kube/**)",
+      "Read(~/.netrc)",
+      "Read(~/.docker/config.json)",
+      "Read(~/.pypirc)",
+      "Read(~/.npmrc)",
+      "Read(~/.gem/credentials)",
+      "Read(~/.bash_history)",
+      "Read(~/.zsh_history)",
+      "Read(~/.config/google-chrome/**)",
+      "Read(~/.mozilla/firefox/**)",
+      "Read(~/.terraform.d/**)",
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(*.pem)",
+      "Read(*.key)",
+      "Read(credentials.json)",
+      "Read(service-account*.json)",
+      "Bash(sudo:*)",
+      "Bash(su:*)",
+      "Bash(curl *|*sh*)",
+      "Bash(wget *|*sh*)",
+      "Bash(ssh:*)",
+      "Bash(scp:*)",
+      "Bash(rsync:*)",
+      "Bash(npm publish:*)",
+      "Bash(yarn publish:*)",
+      "Bash(pnpm publish:*)",
+      "Bash(open:*)",
+      "Bash(osascript:*)",
+      "Bash(defaults write:*)",
+      "Bash(terraform apply:*)",
+      "Bash(terraform destroy:*)",
+      "Bash(kubectl apply:*)",
+      "Bash(kubectl delete:*)",
+      "Bash(helm install:*)",
+      "Bash(helm upgrade:*)",
+      "Bash(docker push:*)"
     ]
   },
-  "sandbox": {
-    "enabled": true,
-    "filesystem": {
-      "denyWrite": [
-        "./.claude/settings.json",
-        "./.claude/settings.local.json",
-        "./.claude/hooks/block-no-verify.sh",
-        "./.claude/hooks/command-allowlist.sh",
-        "./.claude/hooks/prevent-secret-commit.sh",
-        "./.githooks/pre-commit",
-        "./scripts/install-hooks.sh",
-        "./tests/hooks/"
-      ]
-    }
-  },
   "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/python-lint.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Edit|Write|WebFetch|Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/log-tool-call.sh"
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash",
@@ -63,10 +136,82 @@
           },
           {
             "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/block-add-all.sh"
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/block-dangerous-git.sh"
+          },
+          {
+            "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/command-allowlist.sh"
           }
         ]
       }
+    ],
+    "PermissionDenied": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/log-permission-denied.sh"
+          }
+        ]
+      }
     ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "allowUnsandboxedCommands": false,
+    "filesystem": {
+      "allowWrite": [
+        "~/.claude/plugins/data/codex-openai-codex/**",
+        "~/.codex/models_cache.json",
+        "~/.codex/tmp/**",
+        "~/.codex/log/**",
+        "~/.codex/logs_*.sqlite*"
+      ],
+      "denyWrite": [
+        "./.claude/settings.json",
+        "./.claude/settings.local.json",
+        "./.claude/hooks/**",
+        "./.claude/hooks/block-add-all.sh",
+        "./.claude/hooks/block-dangerous-git.sh",
+        "./.claude/hooks/block-no-verify.sh",
+        "./.claude/hooks/command-allowlist.sh",
+        "./.claude/hooks/log-tool-call.sh",
+        "./.claude/hooks/log-permission-denied.sh",
+        "./.claude/hooks/prevent-secret-commit.sh",
+        "./.claude/hooks/python-lint.sh",
+        "./.githooks/**",
+        "./.githooks/pre-commit",
+        "./.github/workflows/**",
+        "./scripts/install-hooks.sh",
+        "./tests/hooks/**"
+      ],
+      "denyRead": [
+        "~/.aws",
+        "~/.kube",
+        "~/.netrc",
+        "~/.docker/config.json",
+        "~/.pypirc",
+        "~/.npmrc",
+        "~/.gem/credentials",
+        "~/.bash_history",
+        "~/.zsh_history",
+        "~/.config/google-chrome",
+        "~/.mozilla/firefox",
+        "~/.terraform.d",
+        "./.env",
+        "./.env.*",
+        "./*.pem",
+        "./*.key",
+        "./credentials.json",
+        "./service-account*.json"
+      ]
+    }
+  },
+  "enabledPlugins": {
+    "codex@openai-codex": true
   }
 }
