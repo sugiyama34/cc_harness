@@ -1,20 +1,40 @@
-# macOS
-.DS_Store
+# Python
+__pycache__/
 
-# Environment / secrets
+# Virtual environment
+.venv/
+
+# Environment variables
 .env
 .env.*
+.env.local
+.env.*.local
+
+# Secrets and credentials
 *.pem
 *.key
 *.p12
+*.pkcs12
 *.pfx
+*.jks
+credentials.json
+service-account*.json
+secrets/
 
-# Claude Code local settings
-.claude/settings.local.json
-
-# Editor
+# IDE
 .vscode/
 .idea/
-*.swp
-*.swo
-*~
+
+# OS
+.DS_Store
+
+# Testing
+.pytest_cache/
+.coverage
+coverage.xml
+
+# Tool call audit log (written by log-tool-call.sh / log-permission-denied.sh)
+/docs/logs/audit/
+
+# Claude Code runtime state
+.claude/scheduled_tasks.lock

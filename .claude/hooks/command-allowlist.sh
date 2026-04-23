@@ -6,6 +6,9 @@
 
 set -euo pipefail
 
+# shellcheck disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/lib/shell-parse.sh"
+
 # Require jq for JSON parsing.
 if ! command -v jq >/dev/null 2>&1; then
   cat >&2 <<ERRMSG
@@ -47,7 +50,14 @@ GOVERNED_PREFIXES=(
   "gh issue"
   "gh label"
   "gh pr"
+  "gh run"
+  "git add"
   "git branch"
+  "git commit"
+  "git pull"
+  "git push"
+  "node"
+  "uv run"
 )
 
 # Allowed patterns (extended regex, matched against individual pipe segments)
@@ -57,24 +67,27 @@ ALLOWED_PATTERNS=(
   '^bats tests/hooks/$'
 
   # Read PR comments (with optional --jq filter)
-  '^gh api repos/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/pulls/[0-9]+/comments$'
-  "^gh api repos/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/pulls/[0-9]+/comments --jq '[^']*'$"
+  '^gh api repos/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/pulls/[0-9]+/comments( --paginate)?$'
+  "^gh api repos/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/pulls/[0-9]+/comments( --paginate)? --jq '[^']*'$"
 
-  # Read issue comments (with optional --jq filter)
-  '^gh api repos/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/issues/[0-9]+/comments$'
-  "^gh api repos/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/issues/[0-9]+/comments --jq '[^']*'$"
+  # Read issue comments (with optional --paginate and/or --jq filter)
+  '^gh api repos/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/issues/[0-9]+/comments( --paginate)?$'
+  "^gh api repos/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/issues/[0-9]+/comments( --paginate)? --jq '[^']*'$"
 
   # Reply to PR review comments (body must be single-quoted; apostrophes via '\'' escape)
   "^gh api repos/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/pulls/[0-9]+/comments/[0-9]+/replies -f body='[^']*('\\\\''[^']*)*'$"
 
-  # Read PR reviews and review comments (with optional --jq filter)
-  '^gh api repos/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/pulls/[0-9]+/reviews$'
-  "^gh api repos/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/pulls/[0-9]+/reviews --jq '[^']*'$"
-  '^gh api repos/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/pulls/[0-9]+/reviews/[0-9]+/comments$'
-  "^gh api repos/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/pulls/[0-9]+/reviews/[0-9]+/comments --jq '[^']*'$"
+  # Read PR reviews and review comments (with optional --paginate and/or --jq filter)
+  '^gh api repos/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/pulls/[0-9]+/reviews( --paginate)?$'
+  "^gh api repos/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/pulls/[0-9]+/reviews( --paginate)? --jq '[^']*'$"
+  '^gh api repos/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/pulls/[0-9]+/reviews/[0-9]+/comments( --paginate)?$'
+  "^gh api repos/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/pulls/[0-9]+/reviews/[0-9]+/comments( --paginate)? --jq '[^']*'$"
 
   # Create sub-issues (used by /start-dev skill)
   '^gh api repos/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+ --method POST -f parent_issue_id=[a-zA-Z0-9_=]+ /issues/[0-9]+/sub_issues$'
+
+  # GraphQL queries (read-only, any query allowed but must be single-quoted; apostrophes via '\'' escape)
+  "^gh api graphql -f query='(query([[:space:]({{])|[{])[^']*('\\\\''[^']*)*'$"
 
   # GitHub issue operations — read-only (any flags allowed)
   '^gh issue (list|status|view)( |$)'
@@ -89,57 +102,46 @@ ALLOWED_PATTERNS=(
   # GitHub PR operations — write (allowed with any args, review prompted commands individually)
   '^gh pr (create|checkout|comment|edit|ready)( |$)'
 
+  # GitHub Actions run operations — read-only (any flags allowed)
+  '^gh run (list|view|watch)( |$)'
+
+  # Git add — stage files by path (no `.`, `-A`, or `--all`, which are also
+  # blocked by permissions.deny in settings.json)
+  '^git add [A-Za-z0-9._/-]+( [A-Za-z0-9._/-]+)*$'
+  '^git add -- [A-Za-z0-9._/-]+( [A-Za-z0-9._/-]+)*$'
+
   # Git branch operations
+  # Raw git branch
+  '^git branch$'
   # Create a new branch: git branch <name>
   '^git branch [a-zA-Z0-9_./-]+$'
   # Delete a merged branch (safe -d only, not force -D): git branch -d <name>
   '^git branch -d [a-zA-Z0-9_./-]+$'
   # List branches merged into a given branch: git branch --merged <name>                               
   '^git branch --merged [a-zA-Z0-9_./-]+$' 
+
+  # Git commit
+  "^git commit -m '[^']*('\\\\''[^']*)*'$"
+
+  # Git pull
+  '^git pull( --rebase)?( origin [a-zA-Z0-9_./-]+)?$'
+
+  # Git push
+  '^git push$'
+  '^git push origin$'
+  '^git push (-u |--set-upstream )?origin [a-zA-Z0-9_./-]+$'
+
+
+  # Node.js script for Codex Companion plugin (specific versioned path, any of the allowed subcommands)
+  '^node /home/satoshisugiyama/\.claude/plugins/cache/openai-codex/codex/[0-9]+\.[0-9]+\.[0-9]+/scripts/codex-companion\.mjs (review|adversarial-review|status|result)( '"'"'[^'"'"']*'"'"')?$'
+  '^node /home/satoshisugiyama/\.claude/plugins/cache/openai-codex/codex/[0-9]+\.[0-9]+\.[0-9]+/scripts/codex-companion\.mjs setup --json$'
+
+  # Ruff check command for linting Python code (specific path, any subdirectory, optional trailing slash)
+  '^uv run ruff (check|format)( --(fix|quiet|check))*( [A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*)*/?)+$'
+  # Pytest command for running tests (specific path, any subdirectory, optional trailing slash)
+  '^uv run pytest( (-v|--tb=short|--no-header))*( [A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*)*/?)+( (-v|--tb=short|--no-header))*$'
+
 )
-
-# Split command on unquoted operators: |, ||, &&, ;, & (respecting single-quoted strings).
-# Outputs one segment per line.
-split_command_segments() {
-  local cmd="$1"
-  local in_sq=false
-  local segment=""
-  local i c next prev
-
-  for ((i=0; i<${#cmd}; i++)); do
-    c="${cmd:$i:1}"
-    next="${cmd:$((i+1)):1}"
-    prev="${cmd:$((i-1)):1}"
-    if [[ "$c" == "'" ]]; then
-      if [[ "$in_sq" == true ]]; then in_sq=false; else in_sq=true; fi
-      segment+="$c"
-    elif [[ "$in_sq" == false ]]; then
-      if [[ "$c" == "|" && "$next" == "|" ]]; then
-        echo "$segment"
-        segment=""
-        ((i++))  # skip second |
-      elif [[ "$c" == "&" && "$next" == "&" ]]; then
-        echo "$segment"
-        segment=""
-        ((i++))  # skip second &
-      elif [[ "$c" == "|" ]]; then
-        echo "$segment"
-        segment=""
-      elif [[ "$c" == ";" ]]; then
-        echo "$segment"
-        segment=""
-      elif [[ "$c" == "&" && "$prev" != ">" && "$next" != ">" ]]; then
-        echo "$segment"
-        segment=""
-      else
-        segment+="$c"
-      fi
-    else
-      segment+="$c"
-    fi
-  done
-  echo "$segment"
-}
 
 # Validate each segment of the pipeline independently.
 # Governed segments must match an allowed pattern; non-governed segments pass through.

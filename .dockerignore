@@ -1,0 +1,25 @@
+# Version control and CI
+.git/
+.github/
+.claude/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Node.js
+node_modules/
+
+# Secrets
+.env
+
+# Documentation and tests
+docs/
+tests/
+*.md
+
+# Config files not needed in image
+.gitignore
+.dockerignore

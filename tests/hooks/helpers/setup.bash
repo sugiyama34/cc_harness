@@ -15,10 +15,16 @@ make_input() {
   jq -n --arg cmd "$1" '{"tool_input":{"command":$cmd}}'
 }
 
+# Build a JSON payload matching the PostToolUse hook input format for Edit/Write tools.
+# Usage: make_post_tool_input "/path/to/file.py"
+make_post_tool_input() {
+  jq -n --arg fp "$1" '{"tool_input":{"file_path":$fp},"tool_response":{"success":true}}'
+}
+
 # Create a temporary git repository for tests that need staged files.
 # Sets TEMP_REPO to the path. Caller should cd into it.
 create_temp_git_repo() {
-  TEMP_REPO="$(mktemp -d "$BATS_TEST_TMPDIR/repo.XXXXXX")"
+  TEMP_REPO="$(mktemp -d "${BATS_TEST_TMPDIR:-/tmp}/repo.XXXXXX")"
   git -C "$TEMP_REPO" init --quiet
   git -C "$TEMP_REPO" config user.email "test@test.com"
   git -C "$TEMP_REPO" config user.name "Test"
